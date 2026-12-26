@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Smoke Cam" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Smoke%20Cam%22%2C%22short_name%22%3A%22Smoke%20Cam%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23000000%22%2C%22theme_color%22%3A%22%23000000%22%2C%22orientation%22%3A%22portrait%22%7D" />
+  <title>Smoke Camera</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; background-color: #000000; color: #f3f7ff;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      overflow: hidden; position: fixed; inset: 0;
+    }
+    .app-shell { display: flex; flex-direction: column; width: 100%; height: 100%; background-color: #000000; }
+    .top-mask { flex: 0 0 auto; width: 100%; height: max(env(safe-area-inset-top, 0px), 52px); background-color: #000000; z-index: 50; }
+    #dashboard-view {
+      flex: 1 1 auto; display: flex; flex-direction: column;
+      background: radial-gradient(circle at top, #121826 0%, #07090e 55%, #000000 100%);
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 14px 16px calc(24px + env(safe-area-inset-bottom, 0px)); gap: 13px;
+    }
+    .dash-header { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 0; }
+    .dash-title { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: #ffffff; }
+    .dash-subtitle { font-size: 12px; color: #8ea0ba; margin-top: 2px; }
+    .preview-box {
+      position: relative; width: 100%; height: 150px; border-radius: 18px; overflow: hidden;
+      background: linear-gradient(180deg, #0d1526 0%, #05080f 100%);
+      border: 1px solid rgba(255, 255, 255, 0.11); flex-shrink: 0;
+    }
+    .preview-label {
+      position: absolute; top: 10px; left: 12px; font-size: 10px; font-weight: 600;
+      letter-spacing: 0.05em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72);
+      background: rgba(0, 0, 0, 0.48); padding: 3px 8px; border-radius: 999px; z-index: 6;
+    }
+    #preview-mist { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; pointer-events: none; z-index: 1; }
+    #preview-smoke { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 2; mix-blend-mode: screen; }
+    #preview-drops { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 3; pointer-events: none; }
+    .card {
+      background: rgba(255, 255, 255, 0.048); border: 1px solid rgba(255, 255, 255, 0.085);
+      border-radius: 16px; padding: 13px 15px; display: flex; flex-direction: column; gap: 10px; flex-shrink: 0;
+    }
+    .card-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .card-label { font-size: 13px; font-weight: 600; color: #dbe6f5; letter-spacing: 0.01em; }
+    .card-hint { font-size: 11px; color: #7f93af; margin-top: 2px; }
+    .value-badge {
+      font-size: 12px; font-weight: 700; color: #b5dcff; background: rgba(168, 212, 255, 0.14);
+      padding: 3px 10px; border-radius: 999px; min-width: 50px; text-align: center; font-variant-numeric: tabular-nums;
+    }
+    .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .seg-btn {
+      appearance: none; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04);
+      color: #b7c6db; font-size: 14px; font-weight: 600; padding: 11px 10px; border-radius: 12px; cursor: pointer;
+    }
+    .seg-btn.active { background: rgba(135, 198, 255, 0.22); border-color: #7cc0ff; color: #ffffff; }
+    .switch { position: relative; display: inline-block; width: 50px; height: 28px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch-slider { position: absolute; cursor: pointer; inset: 0; background-color: rgba(255, 255, 255, 0.16); border-radius: 999px; transition: background-color 0.2s ease; }
+    .switch-slider::before {
+      content: ""; position: absolute; height: 22px; width: 22px; left: 3px; bottom: 3px;
+      background-color: #ffffff; border-radius: 50%; transition: transform 0.2s ease; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+    }
+    .switch input:checked + .switch-slider { background-color: #34a0ff; }
+    .switch input:checked + .switch-slider::before { transform: translateX(22px); }
+    input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); outline: none; }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 24px; height: 24px; border-radius: 50%;
+      background: #ffffff; border: 3px solid #6eb8ff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    }
+    .slider-scale { display: flex; justify-content: space-between; font-size: 11px; color: #6d7f99; margin-top: -5px; }
+    .color-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .swatch-btn {
+      appearance: none; border: 2px solid transparent; border-radius: 12px; padding: 8px 4px;
+      background: rgba(255, 255, 255, 0.04); color: #c8d6e8; font-size: 11px; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer;
+    }
+    .swatch-btn.active { border-color: #ffffff; background: rgba(255, 255, 255, 0.13); color: #ffffff; }
+    .swatch-dot { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.35); }
+    .custom-color-row { display: flex; align-items: center; justify-content: space-between; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+    .custom-color-label { font-size: 12px; color: #9db0ca; font-weight: 500; }
+    #custom-color { width: 44px; height: 28px; border: none; border-radius: 8px; background: transparent; padding: 0; }
+    #ok-btn {
+      margin-top: 2px; appearance: none; width: 100%; padding: 15px; border: none; border-radius: 16px;
+      background: linear-gradient(135deg, #4da6ff 0%, #2575fc 100%); color: #ffffff;
+      font-size: 16px; font-weight: 700; letter-spacing: 0.02em; cursor: pointer;
+      box-shadow: 0 8px 24px rgba(37, 117, 252, 0.4); flex-shrink: 0;
+    }
+    #ok-btn:active { transform: scale(0.98); }
+    .hint-text { text-align: center; font-size: 11px; color: #6c7f99; margin-top: -5px; }
+    #camera-view {
+      display: none; position: relative; flex: 1 1 auto; width: 100%; overflow: hidden;
+      background-color: #000000; touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    #camera-view.active { display: block; }
+    #dashboard-view.hidden { display: none; }
+    #camera-feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background-color: #000000; transform: translateZ(0); }
+    #camera-feed.mirrored { transform: scaleX(-1) translateZ(0); }
+    #smoke-mist { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; pointer-events: none; z-index: 2; }
+    #smoke-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; mix-blend-mode: screen; }
+    #drops-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="top-mask" aria-hidden="true"></div>
+    <section id="dashboard-view" aria-label="Camera and Smoke Settings">
+      <div class="dash-header">
+        <div>
+          <div class="dash-title">Smoke Camera</div>
+          <div class="dash-subtitle">Dense continuous smoke + rain drops</div>
+        </div>
+      </div>
+      <div class="preview-box">
+        <div class="preview-label">Live Preview</div>
+        <div id="preview-mist" aria-hidden="true"></div>
+        <canvas id="preview-smoke" aria-hidden="true"></canvas>
+        <canvas id="preview-drops" aria-hidden="true"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-label">Camera Select</div>
+        <div class="segmented">
+          <button type="button" class="seg-btn active" id="cam-rear" data-facing="environment">Rear Camera</button>
+          <button type="button" class="seg-btn" id="cam-front" data-facing="user">Front Camera</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-row">
+          <label class="card-label" for="smoke-density">Smoke Density</label>
+          <span class="value-badge" id="smoke-density-val">82</span>
+        </div>
+        <input type="range" id="smoke-density" min="0" max="100" value="82" />
+        <div class="slider-scale"><span>0 (Off)</span><span>50</span><span>100 (Very Dense)</span></div>
+      </div>
+      <div class="card">
+        <div class="card-row">
+          <label class="card-label" for="smoke-height">Smoke Height</label>
+          <span class="value-badge" id="smoke-height-val">52%</span>
+        </div>
+        <input type="range" id="smoke-height" min="10" max="100" value="52" />
+        <div class="slider-scale"><span>10% (Low)</span><span>50% (Half)</span><span>100% (Full)</span></div>
+      </div>
+      <div class="card">
+        <div class="card-row">
+          <div>
+            <div class="card-label">Water Droplets &amp; Moisture</div>
+            <div class="card-hint">Tiny rain drops + fast straight fall</div>
+          </div>
+          <label class="switch" aria-label="Toggle Water Droplets">
+            <input type="checkbox" id="drops-toggle" checked />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">Smoke Color</div>
+        <div class="color-grid" id="color-grid">
+          <button type="button" class="swatch-btn active" data-color="#a8d4ff"><span class="swatch-dot" style="background: linear-gradient(135deg, #ffffff, #88c2ff);"></span><span>Blue White</span></button>
+          <button type="button" class="swatch-btn" data-color="#ffffff"><span class="swatch-dot" style="background: #f5f8ff;"></span><span>White</span></button>
+          <button type="button" class="swatch-btn" data-color="#38e8ff"><span class="swatch-dot" style="background: linear-gradient(135deg, #d8fbff, #00d4ff);"></span><span>Cyan</span></button>
+          <button type="button" class="swatch-btn" data-color="#b47cff"><span class="swatch-dot" style="background: linear-gradient(135deg, #efe2ff, #9b51ff);"></span><span>Purple</span></button>
+          <button type="button" class="swatch-btn" data-color="#4aff9d"><span class="swatch-dot" style="background: linear-gradient(135deg, #d8ffea, #00e676);"></span><span>Green</span></button>
+          <button type="button" class="swatch-btn" data-color="#ff5a6e"><span class="swatch-dot" style="background: linear-gradient(135deg, #ffe0e4, #ff2e4c);"></span><span>Red</span></button>
+          <button type="button" class="swatch-btn" data-color="#ffcb5c"><span class="swatch-dot" style="background: linear-gradient(135deg, #fff5d6, #ffae00);"></span><span>Gold</span></button>
+          <button type="button" class="swatch-btn" data-color="#ff78d4"><span class="swatch-dot" style="background: linear-gradient(135deg, #ffe4f6, #ff3eb5);"></span><span>Pink</span></button>
+        </div>
+        <div class="custom-color-row">
+          <label class="custom-color-label" for="custom-color">Custom Color</label>
+          <input type="color" id="custom-color" value="#a8d4ff" />
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-row">
+          <label class="card-label" for="color-density">Color Density</label>
+          <span class="value-badge" id="color-density-val">58</span>
+        </div>
+        <input type="range" id="color-density" min="0" max="100" value="58" />
+        <div class="slider-scale"><span>0 (White)</span><span>50</span><span>100 (Deep)</span></div>
+      </div>
+      <button type="button" id="ok-btn">OK — Open Camera</button>
+      <div class="hint-text">Camera screen par koi button nahi hoga • Settings ke liye double-tap karein</div>
+    </section>
+    <main id="camera-view" aria-label="Live Camera View">
+      <video id="camera-feed" autoplay playsinline muted></video>
+      <div id="smoke-mist" aria-hidden="true"></div>
+      <canvas id="smoke-canvas" aria-hidden="true"></canvas>
+      <canvas id="drops-canvas" aria-hidden="true"></canvas>
+    </main>
+  </div>
+  <script>
+    (function () {
+      const STORAGE_KEY = 'smoke_cam_settings_v2';
+      const state = { facingMode: 'environment', smokeDensity: 82, smokeHeight: 52, colorHex: '#a8d4ff', colorDensity: 58, dropletsEnabled: true };
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const p = JSON.parse(saved);
+          if (p.facingMode === 'user' || p.facingMode === 'environment') state.facingMode = p.facingMode;
+          if (typeof p.smokeDensity === 'number') state.smokeDensity = Math.max(0, Math.min(100, p.smokeDensity));
+          if (typeof p.smokeHeight === 'number') state.smokeHeight = Math.max(10, Math.min(100, p.smokeHeight));
+          if (typeof p.colorHex === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.colorHex)) state.colorHex = p.colorHex;
+          if (typeof p.colorDensity === 'number') state.colorDensity = Math.max(0, Math.min(100, p.colorDensity));
+          if (typeof p.dropletsEnabled === 'boolean') state.dropletsEnabled = p.dropletsEnabled;
+        }
+      } catch (_) {}
+      function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {} }
+
+      const dashboardView = document.getElementById('dashboard-view');
+      const cameraView = document.getElementById('camera-view');
+      const video = document.getElementById('camera-feed');
+      const previewMist = document.getElementById('preview-mist');
+      const smokeMist = document.getElementById('smoke-mist');
+      const prevSmokeCanvas = document.getElementById('preview-smoke');
+      const prevDropsCanvas = document.getElementById('preview-drops');
+      const camSmokeCanvas = document.getElementById('smoke-canvas');
+      const camDropsCanvas = document.getElementById('drops-canvas');
+      const camRearBtn = document.getElementById('cam-rear');
+      const camFrontBtn = document.getElementById('cam-front');
+      const smokeDensityInput = document.getElementById('smoke-density');
+      const smokeDensityVal = document.getElementById('smoke-density-val');
+      const smokeHeightInput = document.getElementById('smoke-height');
+      const smokeHeightVal = document.getElementById('smoke-height-val');
+      const dropsToggle = document.getElementById('drops-toggle');
+      const colorDensityInput = document.getElementById('color-density');
+      const colorDensityVal = document.getElementById('color-density-val');
+      const customColorInput = document.getElementById('custom-color');
+      const swatchBtns = Array.from(document.querySelectorAll('.swatch-btn'));
+      const okBtn = document.getElementById('ok-btn');
+
+      function hexToRgb(hex) { const n = parseInt(hex.replace('#', ''), 16); return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 }; }
+      function mixWithWhite(rgb, t) { t = Math.max(0, Math.min(1, t)); return { r: Math.round(255 + (rgb.r - 255) * t), g: Math.round(255 + (rgb.g - 255) * t), b: Math.round(255 + (rgb.b - 255) * t) }; }
+      function rgbaStr(rgb, a) { return 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',' + a.toFixed(3) + ')'; }
+
+      let sprites = [];
+      let cachedColors = { inner: { r: 230, g: 242, b: 255 }, mid: { r: 190, g: 222, b: 255 }, outer: { r: 160, g: 205, b: 255 } };
+
+      function buildSprites() {
+        const base = hexToRgb(state.colorHex), tint = state.colorDensity / 100;
+        const inner = mixWithWhite(base, tint * 0.42), mid = mixWithWhite(base, tint * 0.85), outer = mixWithWhite(base, Math.min(1, tint * 1.05));
+        cachedColors = { inner: inner, mid: mid, outer: outer };
+        const variants = [
+          { i: inner, m: mid, o: outer },
+          { i: mixWithWhite(base, tint * 0.58), m: mixWithWhite(base, tint * 0.96), o: outer },
+          { i: mixWithWhite(base, tint * 0.22), m: mixWithWhite(base, tint * 0.72), o: mid }
+        ];
+        sprites = variants.map(function (v) {
+          const size = 256, off = document.createElement('canvas'); off.width = size; off.height = size;
+          const octx = off.getContext('2d'), cx = size / 2, cy = size / 2;
+          const lobes = [
+            { x: -0.22, y: 0.02, rx: 0.36, a: 0.85 }, { x: 0.0, y: -0.02, rx: 0.42, a: 0.95 },
+            { x: 0.22, y: 0.03, rx: 0.36, a: 0.82 }, { x: -0.10, y: 0.14, rx: 0.34, a: 0.72 }, { x: 0.12, y: -0.12, rx: 0.30, a: 0.68 }
+          ];
+          lobes.forEach(function (l) {
+            const lx = cx + l.x * size, ly = cy + l.y * size, lr = l.rx * size;
+            const g = octx.createRadialGradient(lx, ly, lr * 0.05, lx, ly, lr);
+            g.addColorStop(0, rgbaStr(v.i, 0.58 * l.a)); g.addColorStop(0.45, rgbaStr(v.m, 0.34 * l.a));
+            g.addColorStop(0.78, rgbaStr(v.o, 0.12 * l.a)); g.addColorStop(1, rgbaStr(v.o, 0));
+            octx.fillStyle = g; octx.beginPath(); octx.arc(lx, ly, lr, 0, Math.PI * 2); octx.fill();
+          });
+          return off;
+        });
+        updateMistGradients();
+      }
+
+      function updateMistGradients() {
+        const d = state.smokeDensity / 100, hPct = state.smokeHeight;
+        const bottomA = Math.min(0.38, 0.32 * d), midA = Math.min(0.24, 0.19 * d), upperA = Math.min(0.10, 0.08 * d);
+        const bg = 'linear-gradient(to top, ' + rgbaStr(cachedColors.mid, bottomA) + ' 0%, ' + rgbaStr(cachedColors.inner, midA) + ' 36%, ' + rgbaStr(cachedColors.outer, upperA) + ' 72%, rgba(0,0,0,0) 100%)';
+        smokeMist.style.height = hPct + '%'; smokeMist.style.background = bg;
+        previewMist.style.height = hPct + '%'; previewMist.style.background = bg;
+      }
+
+      function createSmokeEngine(canvasEl, opts) {
+        const ctx = canvasEl.getContext('2d');
+        let width = 0, height = 0, particles = [], rafId = null, lastTime = 0, running = false, phase = 0;
+        const maxCount = opts.maxCount || 92, speedFactor = opts.speedFactor || 1.0;
+        function resize() {
+          const rect = canvasEl.getBoundingClientRect(); if (rect.width < 2 || rect.height < 2) return;
+          const dpr = Math.min(window.devicePixelRatio || 1, 1.8);
+          width = rect.width; height = rect.height;
+          canvasEl.width = Math.floor(width * dpr); canvasEl.height = Math.floor(height * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        function spawn(preWarm) {
+          const smokeTopY = height * (1 - state.smokeHeight / 100), bandH = Math.max(24, height - smokeTopY);
+          const baseRadius = Math.max(width * 0.22, bandH * 0.42) * (0.72 + Math.random() * 0.65);
+          const x = preWarm ? Math.random() * (width + baseRadius * 2.2) - baseRadius * 1.1 : -baseRadius * 1.05 - Math.random() * width * 0.22;
+          const frac = Math.pow(Math.random(), 0.72);
+          return {
+            x: x, yFrac: frac, y: smokeTopY + bandH * (0.18 + frac * 0.96),
+            vx: (width * (0.075 + Math.random() * 0.085)) * speedFactor,
+            driftAmp: 5 + Math.random() * 14, driftFreq: 0.45 + Math.random() * 0.65, driftPhase: Math.random() * Math.PI * 2,
+            radius: baseRadius, angle: Math.random() * Math.PI * 2, spin: (Math.random() - 0.5) * 0.16,
+            alphaPeak: 0.11 + Math.random() * 0.14, spriteIdx: Math.floor(Math.random() * 3), age: Math.random() * 10
+          };
+        }
+        function ensureParticles() {
+          if (width < 2 || height < 2) return;
+          const dr = state.smokeDensity / 100;
+          const target = dr <= 0 ? 0 : Math.max(18, Math.round(maxCount * (0.28 + 0.72 * dr)));
+          while (particles.length < target) particles.push(spawn(true));
+          if (particles.length > target) particles.length = target;
+        }
+        function frame(now) {
+          if (!running) return;
+          if (!lastTime) lastTime = now;
+          const dt = Math.min((now - lastTime) / 1000, 0.05); lastTime = now; phase += dt;
+          if (width < 2 || height < 2) resize(); ensureParticles();
+          ctx.clearRect(0, 0, width, height);
+          const dr = state.smokeDensity / 100;
+          if (dr > 0 && sprites.length > 0) {
+            const smokeTopY = height * (1 - state.smokeHeight / 100), bandH = Math.max(20, height - smokeTopY);
+            const ribbonGrad = ctx.createLinearGradient(0, height, 0, smokeTopY);
+            ribbonGrad.addColorStop(0.0, rgbaStr(cachedColors.mid, Math.min(0.34, 0.28 * dr)));
+            ribbonGrad.addColorStop(0.42, rgbaStr(cachedColors.inner, Math.min(0.22, 0.18 * dr)));
+            ribbonGrad.addColorStop(0.76, rgbaStr(cachedColors.outer, Math.min(0.10, 0.08 * dr)));
+            ribbonGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+            ctx.save(); ctx.fillStyle = ribbonGrad; ctx.beginPath(); ctx.moveTo(0, height);
+            const steps = 14;
+            for (let s = 0; s <= steps; s++) {
+              const sx = (width / steps) * s;
+              const wave = Math.sin(sx * 0.009 - phase * 1.25) * (bandH * 0.16) + Math.sin(sx * 0.021 - phase * 0.72) * (bandH * 0.09);
+              ctx.lineTo(sx, smokeTopY + bandH * 0.16 + wave);
+            }
+            ctx.lineTo(width, height); ctx.closePath(); ctx.fill(); ctx.restore();
+            const boost = 0.35 + 1.05 * dr;
+            for (let i = 0; i < particles.length; i++) {
+              const p = particles[i]; p.age += dt; p.x += p.vx * dt;
+              const targetY = smokeTopY + bandH * (0.20 + p.yFrac * 0.92) + Math.sin(p.age * p.driftFreq + p.driftPhase) * p.driftAmp;
+              p.y += (targetY - p.y) * Math.min(1, dt * 3.5); p.angle += p.spin * dt;
+              if (p.x - p.radius > width + 10) { p.x = -p.radius * 0.98; p.yFrac = Math.pow(Math.random(), 0.72); }
+              const heightRatio = Math.max(0, Math.min(1, (height - p.y) / bandH));
+              const topFade = heightRatio > 0.55 ? Math.max(0, 1 - (heightRatio - 0.55) / 0.52) : 1;
+              const alpha = Math.min(0.62, p.alphaPeak * boost * topFade);
+              if (alpha <= 0.005) continue;
+              ctx.save(); ctx.globalAlpha = alpha; ctx.translate(p.x, p.y); ctx.rotate(p.angle); ctx.scale(1.38, 0.92);
+              ctx.drawImage(sprites[p.spriteIdx % sprites.length], -p.radius, -p.radius, p.radius * 2, p.radius * 2);
+              ctx.restore();
+            }
+            ctx.save(); ctx.globalCompositeOperation = 'destination-in';
+            const mask = ctx.createLinearGradient(0, height, 0, Math.max(0, smokeTopY - 8));
+            mask.addColorStop(0.0, 'rgba(0,0,0,1)'); mask.addColorStop(0.45, 'rgba(0,0,0,0.92)');
+            mask.addColorStop(0.80, 'rgba(0,0,0,0.34)'); mask.addColorStop(1.0, 'rgba(0,0,0,0)');
+            ctx.fillStyle = mask; ctx.fillRect(0, 0, width, height); ctx.restore();
+          }
+          rafId = requestAnimationFrame(frame);
+        }
+        return {
+          start: function () { if (running) return; running = true; resize(); particles = []; ensureParticles(); lastTime = 0; rafId = requestAnimationFrame(frame); },
+          stop: function () { running = false; if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; } },
+          resize: resize
+        };
+      }
+
+      function createDropletsEngine(canvasEl, opts) {
+        const ctx = canvasEl.getContext('2d');
+        let width = 0, height = 0, rafId = null, lastTime = 0, running = false;
+        let staticDrops = [], fallingDrops = [], spawnTimer = 0.25;
+        const staticCount = opts.preview ? 75 : 210, scale = opts.preview ? 0.65 : 1.0;
+        function buildStaticDrops() {
+          staticDrops = [];
+          for (let i = 0; i < staticCount; i++) {
+            const roll = Math.random();
+            let r;
+            if (roll < 0.72) r = (0.55 + Math.random() * 0.95) * scale;
+            else if (roll < 0.93) r = (1.5 + Math.random() * 1.15) * scale;
+            else r = (2.6 + Math.random() * 1.55) * scale;
+            staticDrops.push({ x: Math.random() * width, y: Math.random() * height, r: r, sy: 1.04 + Math.random() * 0.22, alpha: 0.45 + Math.random() * 0.45 });
+          }
+        }
+        function resize() {
+          const rect = canvasEl.getBoundingClientRect(); if (rect.width < 2 || rect.height < 2) return;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          width = rect.width; height = rect.height;
+          canvasEl.width = Math.floor(width * dpr); canvasEl.height = Math.floor(height * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0); buildStaticDrops();
+        }
+        function spawnFallingDrop() {
+          const r = (2.1 + Math.random() * 2.1) * scale;
+          fallingDrops.push({ x: width * (0.04 + Math.random() * 0.92), y: -r * 4, r: r, vy: height * (0.58 + Math.random() * 0.36), gravity: height * 0.45, stretch: 2.3 + Math.random() * 1.4, trailLen: height * (0.14 + Math.random() * 0.16), alpha: 0.72 + Math.random() * 0.24 });
+        }
+        function drawMicroDrop(x, y, r, sy, alpha) {
+          ctx.save(); ctx.translate(x, y); ctx.scale(1, sy);
+          ctx.beginPath(); ctx.arc(0, r * 0.24, r * 1.02, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,' + (0.22 * alpha).toFixed(3) + ')'; ctx.fill();
+          const body = ctx.createRadialGradient(0, r * 0.25, r * 0.08, 0, 0, r);
+          body.addColorStop(0.0, 'rgba(235,246,255,' + (0.34 * alpha).toFixed(3) + ')'); body.addColorStop(0.55, 'rgba(200,226,250,' + (0.10 * alpha).toFixed(3) + ')');
+          body.addColorStop(0.88, 'rgba(40,55,75,' + (0.20 * alpha).toFixed(3) + ')'); body.addColorStop(1.0, 'rgba(255,255,255,' + (0.36 * alpha).toFixed(3) + ')');
+          ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = body; ctx.fill();
+          if (r >= 1.1) { ctx.beginPath(); ctx.arc(0, r * 0.14, r * 0.68, 0.35, Math.PI - 0.35); ctx.strokeStyle = 'rgba(245,251,255,' + (0.58 * alpha).toFixed(3) + ')'; ctx.lineWidth = Math.max(0.45, r * 0.12); ctx.stroke(); }
+          ctx.beginPath(); ctx.arc(-r * 0.30, -r * 0.30, Math.max(0.38, r * 0.20), 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,' + (0.92 * alpha).toFixed(3) + ')'; ctx.fill();
+          ctx.restore();
+        }
+        function drawFallingDrop(d) {
+          const trailTop = Math.max(0, d.y - d.trailLen);
+          const streak = ctx.createLinearGradient(d.x, trailTop, d.x, d.y);
+          streak.addColorStop(0.0, 'rgba(220,240,255,0)'); streak.addColorStop(0.7, 'rgba(220,240,255,' + (0.12 * d.alpha).toFixed(3) + ')'); streak.addColorStop(1.0, 'rgba(245,252,255,' + (0.32 * d.alpha).toFixed(3) + ')');
+          ctx.save(); ctx.strokeStyle = streak; ctx.lineWidth = Math.max(0.75, d.r * 0.42); ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(d.x, trailTop); ctx.lineTo(d.x, d.y); ctx.stroke(); ctx.restore();
+          ctx.save(); ctx.translate(d.x, d.y);
+          const r = d.r, tailY = -r * d.stretch;
+          ctx.beginPath(); ctx.moveTo(0, tailY); ctx.bezierCurveTo(r * 0.35, -r * 0.9, r * 1.05, -r * 0.15, 0, r * 1.15); ctx.bezierCurveTo(-r * 1.05, -r * 0.15, -r * 0.35, -r * 0.9, 0, tailY);
+          ctx.fillStyle = 'rgba(0,0,0,' + (0.20 * d.alpha).toFixed(3) + ')'; ctx.fill();
+          const grad = ctx.createLinearGradient(0, tailY, 0, r);
+          grad.addColorStop(0.0, 'rgba(225,244,255,' + (0.10 * d.alpha).toFixed(3) + ')'); grad.addColorStop(0.65, 'rgba(215,238,255,' + (0.34 * d.alpha).toFixed(3) + ')'); grad.addColorStop(1.0, 'rgba(255,255,255,' + (0.72 * d.alpha).toFixed(3) + ')');
+          ctx.beginPath(); ctx.moveTo(0, tailY); ctx.bezierCurveTo(r * 0.30, -r * 0.85, r * 0.96, -r * 0.18, 0, r); ctx.bezierCurveTo(-r * 0.96, -r * 0.18, -r * 0.30, -r * 0.85, 0, tailY);
+          ctx.fillStyle = grad; ctx.fill();
+          ctx.beginPath(); ctx.arc(-r * 0.24, r * 0.18, Math.max(0.55, r * 0.26), 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,' + (0.92 * d.alpha).toFixed(3) + ')'; ctx.fill();
+          ctx.restore();
+        }
+        function frame(now) {
+          if (!running) return;
+          if (!lastTime) lastTime = now;
+          const dt = Math.min((now - lastTime) / 1000, 0.05); lastTime = now;
+          if (width < 2 || height < 2) resize();
+          ctx.clearRect(0, 0, width, height);
+          if (state.dropletsEnabled) {
+            const haze = ctx.createRadialGradient(width * 0.5, height * 0.48, width * 0.15, width * 0.5, height * 0.5, Math.max(width, height) * 0.72);
+            haze.addColorStop(0, 'rgba(220,238,255,0)'); haze.addColorStop(1, 'rgba(205,230,255,0.045)');
+            ctx.fillStyle = haze; ctx.fillRect(0, 0, width, height);
+            for (let i = 0; i < staticDrops.length; i++) { const d = staticDrops[i]; drawMicroDrop(d.x, d.y, d.r, d.sy, d.alpha); }
+            spawnTimer -= dt;
+            if (spawnTimer <= 0) { spawnFallingDrop(); if (Math.random() < 0.45) spawnFallingDrop(); spawnTimer = 1.0 + Math.random() * 1.1; }
+            for (let i = fallingDrops.length - 1; i >= 0; i--) {
+              const f = fallingDrops[i]; f.vy += f.gravity * dt; f.y += f.vy * dt; drawFallingDrop(f);
+              if (f.y - f.trailLen > height + 20) fallingDrops.splice(i, 1);
+            }
+          }
+          rafId = requestAnimationFrame(frame);
+        }
+        return {
+          start: function () { if (running) return; running = true; resize(); fallingDrops = []; spawnTimer = 0.2; lastTime = 0; rafId = requestAnimationFrame(frame); },
+          stop: function () { running = false; if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; } },
+          resize: resize
+        };
+      }
+
+      const previewSmokeEngine = createSmokeEngine(prevSmokeCanvas, { maxCount: 46, speedFactor: 1.25 });
+      const previewDropsEngine = createDropletsEngine(prevDropsCanvas, { staticCount: 75, preview: true });
+      const cameraSmokeEngine = createSmokeEngine(camSmokeCanvas, { maxCount: 96, speedFactor: 1.0 });
+      const cameraDropsEngine = createDropletsEngine(camDropsCanvas, { staticCount: 210, preview: false });
+
+      function syncUI() {
+        camRearBtn.classList.toggle('active', state.facingMode === 'environment');
+        camFrontBtn.classList.toggle('active', state.facingMode === 'user');
+        smokeDensityInput.value = state.smokeDensity; smokeDensityVal.textContent = state.smokeDensity;
+        smokeHeightInput.value = state.smokeHeight; smokeHeightVal.textContent = state.smokeHeight + '%';
+        dropsToggle.checked = state.dropletsEnabled;
+        colorDensityInput.value = state.colorDensity; colorDensityVal.textContent = state.colorDensity;
+        customColorInput.value = state.colorHex;
+        swatchBtns.forEach(function (b) { b.classList.toggle('active', b.dataset.color.toLowerCase() === state.colorHex.toLowerCase()); });
+        buildSprites();
+      }
+
+      let activeStream = null;
+      function stopCamera() { if (activeStream) { activeStream.getTracks().forEach(function (t) { t.stop(); }); activeStream = null; } video.srcObject = null; }
+      async function startCamera() {
+        stopCamera(); video.classList.toggle('mirrored', state.facingMode === 'user');
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+        try {
+          activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: state.facingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+          video.srcObject = activeStream; await video.play().catch(function () {});
+        } catch (_) {
+          try {
+            activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: state.facingMode } }, audio: false });
+            video.srcObject = activeStream; await video.play().catch(function () {});
+          } catch (__) {}
+        }
+      }
+
+      function openCameraView() { saveState(); buildSprites(); previewSmokeEngine.stop(); previewDropsEngine.stop(); dashboardView.classList.add('hidden'); cameraView.classList.add('active'); cameraSmokeEngine.start(); cameraDropsEngine.start(); startCamera(); }
+      function openDashboardView() { stopCamera(); cameraSmokeEngine.stop(); cameraDropsEngine.stop(); cameraView.classList.remove('active'); dashboardView.classList.remove('hidden'); previewSmokeEngine.start(); previewDropsEngine.start(); }
+
+      camRearBtn.addEventListener('click', function () { state.facingMode = 'environment'; syncUI(); saveState(); });
+      camFrontBtn.addEventListener('click', function () { state.facingMode = 'user'; syncUI(); saveState(); });
+      smokeDensityInput.addEventListener('input', function () { state.smokeDensity = parseInt(this.value, 10) || 0; smokeDensityVal.textContent = state.smokeDensity; updateMistGradients(); saveState(); });
+      smokeHeightInput.addEventListener('input', function () { state.smokeHeight = Math.max(10, Math.min(100, parseInt(this.value, 10) || 50)); smokeHeightVal.textContent = state.smokeHeight + '%'; updateMistGradients(); saveState(); });
+      dropsToggle.addEventListener('change', function () { state.dropletsEnabled = !!this.checked; saveState(); });
+      colorDensityInput.addEventListener('input', function () { state.colorDensity = parseInt(this.value, 10) || 0; colorDensityVal.textContent = state.colorDensity; buildSprites(); saveState(); });
+      swatchBtns.forEach(function (b) { b.addEventListener('click', function () { state.colorHex = b.dataset.color; syncUI(); saveState(); }); });
+      customColorInput.addEventListener('input', function () { state.colorHex = this.value; swatchBtns.forEach(function (b) { b.classList.remove('active'); }); buildSprites(); saveState(); });
+      okBtn.addEventListener('click', openCameraView);
+
+      let lastTap = 0;
+      cameraView.addEventListener('touchend', function () { const n = Date.now(); if (n - lastTap < 320 && n - lastTap > 40) { openDashboardView(); lastTap = 0; } else lastTap = n; }, { passive: true });
+      cameraView.addEventListener('dblclick', openDashboardView);
+      window.addEventListener('resize', function () { previewSmokeEngine.resize(); previewDropsEngine.resize(); cameraSmokeEngine.resize(); cameraDropsEngine.resize(); });
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && cameraView.classList.contains('active')) {
+          if (activeStream && activeStream.getVideoTracks().some(function (t) { return t.readyState === 'live'; })) video.play().catch(function () {});
+          else startCamera();
+        }
+      });
+
+      syncUI(); previewSmokeEngine.start(); previewDropsEngine.start();
+    })();
+  </script>
+</body>
+</html>
