@@ -11,116 +11,377 @@
   <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Smoke%20Cam%22%2C%22short_name%22%3A%22Smoke%20Cam%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23000000%22%2C%22theme_color%22%3A%22%23000000%22%2C%22orientation%22%3A%22portrait%22%7D" />
   <title>Smoke Camera</title>
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
     html, body {
-      width: 100%; height: 100%; background-color: #000000; color: #f3f7ff;
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      color: #f3f7ff;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-      overflow: hidden; position: fixed; inset: 0;
+      overflow: hidden;
+      position: fixed;
+      inset: 0;
     }
-    .app-shell { display: flex; flex-direction: column; width: 100%; height: 100%; background-color: #000000; }
-    .top-mask { flex: 0 0 auto; width: 100%; height: max(env(safe-area-inset-top, 0px), 52px); background-color: #000000; z-index: 50; }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+    }
+
+    .top-mask {
+      flex: 0 0 auto;
+      width: 100%;
+      height: max(env(safe-area-inset-top, 0px), 52px);
+      background-color: #000000;
+      z-index: 50;
+    }
+
     #dashboard-view {
-      flex: 1 1 auto; display: flex; flex-direction: column;
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
       background: radial-gradient(circle at top, #121826 0%, #07090e 55%, #000000 100%);
-      overflow-y: auto; -webkit-overflow-scrolling: touch;
-      padding: 14px 16px calc(24px + env(safe-area-inset-bottom, 0px)); gap: 13px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 14px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+      gap: 13px;
     }
-    .dash-header { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 0; }
-    .dash-title { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: #ffffff; }
-    .dash-subtitle { font-size: 12px; color: #8ea0ba; margin-top: 2px; }
+
+    .dash-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 2px 0;
+    }
+
+    .dash-title {
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .dash-subtitle {
+      font-size: 12px;
+      color: #8ea0ba;
+      margin-top: 2px;
+    }
+
     .preview-box {
-      position: relative; width: 100%; height: 150px; border-radius: 18px; overflow: hidden;
+      position: relative;
+      width: 100%;
+      height: 150px;
+      border-radius: 18px;
+      overflow: hidden;
       background: linear-gradient(180deg, #0d1526 0%, #05080f 100%);
-      border: 1px solid rgba(255, 255, 255, 0.11); flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      flex-shrink: 0;
     }
+
     .preview-label {
-      position: absolute; top: 10px; left: 12px; font-size: 10px; font-weight: 600;
-      letter-spacing: 0.05em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72);
-      background: rgba(0, 0, 0, 0.48); padding: 3px 8px; border-radius: 999px; z-index: 6;
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.72);
+      background: rgba(0, 0, 0, 0.48);
+      padding: 3px 8px;
+      border-radius: 999px;
+      z-index: 6;
     }
-    #preview-mist { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; pointer-events: none; z-index: 1; }
-    #preview-smoke { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 2; }
-    #preview-drops { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 3; pointer-events: none; }
+
+    #preview-smoke, #preview-drops {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #preview-smoke { z-index: 2; }
+    #preview-drops { z-index: 3; pointer-events: none; }
+
     .card {
-      background: rgba(255, 255, 255, 0.048); border: 1px solid rgba(255, 255, 255, 0.085);
-      border-radius: 16px; padding: 13px 15px; display: flex; flex-direction: column; gap: 10px; flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.048);
+      border: 1px solid rgba(255, 255, 255, 0.085);
+      border-radius: 16px;
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
     }
-    .card-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .card-label { font-size: 13px; font-weight: 600; color: #dbe6f5; letter-spacing: 0.01em; }
-    .card-hint { font-size: 11px; color: #7f93af; margin-top: 2px; }
+
+    .card-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #dbe6f5;
+      letter-spacing: 0.01em;
+    }
+
+    .card-hint {
+      font-size: 11px;
+      color: #7f93af;
+      margin-top: 2px;
+    }
+
     .value-badge {
-      font-size: 12px; font-weight: 700; color: #b5dcff; background: rgba(168, 212, 255, 0.14);
-      padding: 3px 10px; border-radius: 999px; min-width: 50px; text-align: center; font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      font-weight: 700;
+      color: #b5dcff;
+      background: rgba(168, 212, 255, 0.14);
+      padding: 3px 10px;
+      border-radius: 999px;
+      min-width: 50px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
     }
-    .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
     .seg-btn {
-      appearance: none; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04);
-      color: #b7c6db; font-size: 14px; font-weight: 600; padding: 11px 10px; border-radius: 12px; cursor: pointer;
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: #b7c6db;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 11px 10px;
+      border-radius: 12px;
+      cursor: pointer;
     }
-    .seg-btn.active { background: rgba(135, 198, 255, 0.22); border-color: #7cc0ff; color: #ffffff; }
-    .switch { position: relative; display: inline-block; width: 50px; height: 28px; flex-shrink: 0; }
+
+    .seg-btn.active {
+      background: rgba(135, 198, 255, 0.22);
+      border-color: #7cc0ff;
+      color: #ffffff;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 50px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+
     .switch input { opacity: 0; width: 0; height: 0; }
-    .switch-slider { position: absolute; cursor: pointer; inset: 0; background-color: rgba(255, 255, 255, 0.16); border-radius: 999px; transition: background-color 0.2s ease; }
-    .switch-slider::before {
-      content: ""; position: absolute; height: 22px; width: 22px; left: 3px; bottom: 3px;
-      background-color: #ffffff; border-radius: 50%; transition: transform 0.2s ease; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+
+    .switch-slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      transition: background-color 0.2s ease;
     }
+
+    .switch-slider::before {
+      content: "";
+      position: absolute;
+      height: 22px;
+      width: 22px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #ffffff;
+      border-radius: 50%;
+      transition: transform 0.2s ease;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+    }
+
     .switch input:checked + .switch-slider { background-color: #34a0ff; }
     .switch input:checked + .switch-slider::before { transform: translateX(22px); }
-    input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); outline: none; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+    }
+
     input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none; appearance: none; width: 24px; height: 24px; border-radius: 50%;
-      background: #ffffff; border: 3px solid #6eb8ff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #6eb8ff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
     }
-    .slider-scale { display: flex; justify-content: space-between; font-size: 11px; color: #6d7f99; margin-top: -5px; }
-    .color-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+
+    .slider-scale {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #6d7f99;
+      margin-top: -5px;
+    }
+
+    .color-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
     .swatch-btn {
-      appearance: none; border: 2px solid transparent; border-radius: 12px; padding: 8px 4px;
-      background: rgba(255, 255, 255, 0.04); color: #c8d6e8; font-size: 11px; font-weight: 600;
-      display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer;
+      appearance: none;
+      border: 2px solid transparent;
+      border-radius: 12px;
+      padding: 8px 4px;
+      background: rgba(255, 255, 255, 0.04);
+      color: #c8d6e8;
+      font-size: 11px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
     }
-    .swatch-btn.active { border-color: #ffffff; background: rgba(255, 255, 255, 0.13); color: #ffffff; }
-    .swatch-dot { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.35); }
-    .custom-color-row { display: flex; align-items: center; justify-content: space-between; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+
+    .swatch-btn.active {
+      border-color: #ffffff;
+      background: rgba(255, 255, 255, 0.13);
+      color: #ffffff;
+    }
+
+    .swatch-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .custom-color-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
     .custom-color-label { font-size: 12px; color: #9db0ca; font-weight: 500; }
-    #custom-color { width: 44px; height: 28px; border: none; border-radius: 8px; background: transparent; padding: 0; }
+
+    #custom-color {
+      width: 44px;
+      height: 28px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      padding: 0;
+    }
+
     #ok-btn {
-      margin-top: 2px; appearance: none; width: 100%; padding: 15px; border: none; border-radius: 16px;
-      background: linear-gradient(135deg, #4da6ff 0%, #2575fc 100%); color: #ffffff;
-      font-size: 16px; font-weight: 700; letter-spacing: 0.02em; cursor: pointer;
-      box-shadow: 0 8px 24px rgba(37, 117, 252, 0.4); flex-shrink: 0;
+      margin-top: 2px;
+      appearance: none;
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #4da6ff 0%, #2575fc 100%);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(37, 117, 252, 0.4);
+      flex-shrink: 0;
     }
+
     #ok-btn:active { transform: scale(0.98); }
-    .hint-text { text-align: center; font-size: 11px; color: #6c7f99; margin-top: -5px; }
-    #camera-view {
-      display: none; position: relative; flex: 1 1 auto; width: 100%; overflow: hidden;
-      background-color: #000000; touch-action: none; user-select: none; -webkit-user-select: none;
+
+    .hint-text {
+      text-align: center;
+      font-size: 11px;
+      color: #6c7f99;
+      margin-top: -5px;
     }
+
+    #camera-view {
+      display: none;
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      overflow: hidden;
+      background-color: #000000;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
     #camera-view.active { display: block; }
     #dashboard-view.hidden { display: none; }
-    #camera-feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background-color: #000000; transform: translateZ(0); }
+
+    #camera-feed {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background-color: #000000;
+      transform: translateZ(0);
+    }
+
     #camera-feed.mirrored { transform: scaleX(-1) translateZ(0); }
-    #smoke-mist { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; pointer-events: none; z-index: 2; }
-    #smoke-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
-    #drops-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+
+    #smoke-canvas, #drops-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    #smoke-canvas { z-index: 3; }
+    #drops-canvas { z-index: 4; }
   </style>
 </head>
 <body>
   <div class="app-shell">
     <div class="top-mask" aria-hidden="true"></div>
+
     <section id="dashboard-view" aria-label="Camera and Smoke Settings">
       <div class="dash-header">
         <div>
           <div class="dash-title">Smoke Camera</div>
-          <div class="dash-subtitle">Constant 3D volumetric smoke + rain drops</div>
+          <div class="dash-subtitle">Lite Live Mode • Smooth 30fps for TikTok Live</div>
         </div>
       </div>
+
       <div class="preview-box">
         <div class="preview-label">Live Preview</div>
-        <div id="preview-mist" aria-hidden="true"></div>
         <canvas id="preview-smoke" aria-hidden="true"></canvas>
         <canvas id="preview-drops" aria-hidden="true"></canvas>
       </div>
+
       <div class="card">
         <div class="card-label">Camera Select</div>
         <div class="segmented">
@@ -128,14 +389,16 @@
           <button type="button" class="seg-btn" id="cam-front" data-facing="user">Front Camera</button>
         </div>
       </div>
+
       <div class="card">
         <div class="card-row">
           <label class="card-label" for="smoke-density">Smoke Density</label>
           <span class="value-badge" id="smoke-density-val">82</span>
         </div>
         <input type="range" id="smoke-density" min="0" max="100" value="82" />
-        <div class="slider-scale"><span>0 (Off)</span><span>50</span><span>100 (Heavy)</span></div>
+        <div class="slider-scale"><span>0 (Off)</span><span>50</span><span>100 (Very Dense)</span></div>
       </div>
+
       <div class="card">
         <div class="card-row">
           <label class="card-label" for="smoke-height">Smoke Height</label>
@@ -144,11 +407,12 @@
         <input type="range" id="smoke-height" min="10" max="100" value="52" />
         <div class="slider-scale"><span>10% (Low)</span><span>50% (Half)</span><span>100% (Full)</span></div>
       </div>
+
       <div class="card">
         <div class="card-row">
           <div>
             <div class="card-label">Water Droplets &amp; Moisture</div>
-            <div class="card-hint">Tiny rain drops + fast straight fall</div>
+            <div class="card-hint">Tiny drops + straight falling rain streaks</div>
           </div>
           <label class="switch" aria-label="Toggle Water Droplets">
             <input type="checkbox" id="drops-toggle" checked />
@@ -156,6 +420,7 @@
           </label>
         </div>
       </div>
+
       <div class="card">
         <div class="card-label">Smoke Color</div>
         <div class="color-grid" id="color-grid">
@@ -173,6 +438,7 @@
           <input type="color" id="custom-color" value="#a8d4ff" />
         </div>
       </div>
+
       <div class="card">
         <div class="card-row">
           <label class="card-label" for="color-density">Color Density</label>
@@ -181,20 +447,31 @@
         <input type="range" id="color-density" min="0" max="100" value="58" />
         <div class="slider-scale"><span>0 (White)</span><span>50</span><span>100 (Deep)</span></div>
       </div>
+
       <button type="button" id="ok-btn">OK — Open Camera</button>
       <div class="hint-text">Camera screen par koi button nahi hoga • Settings ke liye double-tap karein</div>
     </section>
+
     <main id="camera-view" aria-label="Live Camera View">
       <video id="camera-feed" autoplay playsinline muted></video>
-      <div id="smoke-mist" aria-hidden="true"></div>
       <canvas id="smoke-canvas" aria-hidden="true"></canvas>
       <canvas id="drops-canvas" aria-hidden="true"></canvas>
     </main>
   </div>
+
   <script>
     (function () {
       const STORAGE_KEY = 'smoke_cam_settings_v2';
-      const state = { facingMode: 'environment', smokeDensity: 82, smokeHeight: 52, colorHex: '#a8d4ff', colorDensity: 58, dropletsEnabled: true };
+
+      const state = {
+        facingMode: 'environment',
+        smokeDensity: 82,
+        smokeHeight: 52,
+        colorHex: '#a8d4ff',
+        colorDensity: 58,
+        dropletsEnabled: true
+      };
+
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
@@ -207,17 +484,20 @@
           if (typeof p.dropletsEnabled === 'boolean') state.dropletsEnabled = p.dropletsEnabled;
         }
       } catch (_) {}
-      function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {} }
+
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+      }
 
       const dashboardView = document.getElementById('dashboard-view');
       const cameraView = document.getElementById('camera-view');
       const video = document.getElementById('camera-feed');
-      const previewMist = document.getElementById('preview-mist');
-      const smokeMist = document.getElementById('smoke-mist');
+
       const prevSmokeCanvas = document.getElementById('preview-smoke');
       const prevDropsCanvas = document.getElementById('preview-drops');
       const camSmokeCanvas = document.getElementById('smoke-canvas');
       const camDropsCanvas = document.getElementById('drops-canvas');
+
       const camRearBtn = document.getElementById('cam-rear');
       const camFrontBtn = document.getElementById('cam-front');
       const smokeDensityInput = document.getElementById('smoke-density');
@@ -231,26 +511,41 @@
       const swatchBtns = Array.from(document.querySelectorAll('.swatch-btn'));
       const okBtn = document.getElementById('ok-btn');
 
-      function hexToRgb(hex) { const n = parseInt(hex.replace('#', ''), 16); return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 }; }
-      function buildSprites() { updateMistGradients(); }
-      function updateMistGradients() { smokeMist.style.background = 'none'; previewMist.style.background = 'none'; }
+      function hexToRgb(hex) {
+        const n = parseInt(hex.replace('#', ''), 16);
+        return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+      }
 
-      // ================= CONSTANT-VOLUME 3D VOLUMETRIC SMOKE SHADER =================
       function createSmokeEngine(canvasEl, opts) {
-        const gl = canvasEl.getContext('webgl', { alpha: true, premultipliedAlpha: false, antialias: false })
-                || canvasEl.getContext('experimental-webgl', { alpha: true, premultipliedAlpha: false });
-        let rafId = null, lastTime = 0, running = false, simTime = 0;
+        const gl = canvasEl.getContext('webgl', {
+          alpha: true,
+          premultipliedAlpha: true,
+          antialias: false,
+          depth: false,
+          stencil: false,
+          powerPreference: 'low-power'
+        }) || canvasEl.getContext('experimental-webgl', { alpha: true, premultipliedAlpha: true });
+
+        let rafId = null, lastTime = 0, lastDraw = 0, running = false, simTime = 0;
         const speedFactor = opts.speedFactor || 1.0;
-        if (!gl) return { start: function () {}, stop: function () {}, resize: function () {} };
+        const resScale = opts.preview ? 0.6 : 0.46;
+        const minFrameMs = opts.preview ? 40 : 32;
+
+        if (!gl) {
+          return { start: function () {}, stop: function () {}, resize: function () {} };
+        }
 
         const vertSrc = [
           'attribute vec2 a_pos;',
           'varying vec2 v_uv;',
-          'void main() { v_uv = a_pos * 0.5 + 0.5; gl_Position = vec4(a_pos, 0.0, 1.0); }'
+          'void main() {',
+          '  v_uv = a_pos * 0.5 + 0.5;',
+          '  gl_Position = vec4(a_pos, 0.0, 1.0);',
+          '}'
         ].join('\n');
 
         const fragSrc = [
-          'precision highp float;',
+          'precision mediump float;',
           'varying vec2 v_uv;',
           'uniform vec2 u_res;',
           'uniform float u_time;',
@@ -258,42 +553,56 @@
           'uniform float u_height;',
           'uniform vec3 u_color;',
           'uniform float u_colorTint;',
-          'float hash(vec2 p) { p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.23); return fract(p.x * p.y); }',
+          'float hash(vec2 p) {',
+          '  p = fract(p * vec2(127.1, 311.7));',
+          '  p += dot(p, p + 34.23);',
+          '  return fract(p.x * p.y);',
+          '}',
           'float noise(vec2 p) {',
-          '  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);',
+          '  vec2 i = floor(p);',
+          '  vec2 f = fract(p);',
+          '  f = f * f * (3.0 - 2.0 * f);',
           '  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);',
           '}',
           'const mat2 ROT = mat2(0.80, -0.60, 0.60, 0.80);',
-          'float fbm(vec2 p) { float v = 0.0, a = 0.52; for (int i = 0; i < 5; i++) { v += a * noise(p); p = ROT * p * 2.03 + vec2(1.7, 9.2); a *= 0.49; } return v; }',
-          'float cloudLayer(vec2 uv, float aspect, float hLimit, float t, vec2 seed, float speed) {',
-          '  vec2 p = vec2(uv.x * aspect * 1.15 - t * speed, (uv.y / hLimit) * 1.05 - t * 0.03) + seed;',
-          '  vec2 q = vec2(fbm(p * 0.90 + vec2(-t * 0.06, -t * 0.07)), fbm(p * 0.90 + vec2(5.2, 1.3) + vec2(t * 0.05, -t * 0.06)));',
-          '  vec2 r = vec2(fbm(p * 1.08 + 1.85 * q + vec2(1.7, 9.2) - vec2(t * 0.10, 0.0)), fbm(p * 1.08 + 1.85 * q + vec2(8.3, 2.8) - vec2(0.0, t * 0.08)));',
-          '  return fbm(p * 0.96 + 1.55 * r);',
+          'float fbm3(vec2 p) {',
+          '  float v = 0.0, a = 0.54;',
+          '  for (int i = 0; i < 3; i++) {',
+          '    v += a * noise(p);',
+          '    p = ROT * p * 2.04 + vec2(1.7, 9.2);',
+          '    a *= 0.50;',
+          '  }',
+          '  return v;',
           '}',
-          'float steadyCloud(vec2 uv, float aspect, float hLimit, float t) {',
-          '  float cA = cloudLayer(uv, aspect, hLimit, t, vec2(0.0, 0.0), 0.28);',
-          '  float cB = cloudLayer(uv, aspect, hLimit, t, vec2(13.7, 7.4), 0.20);',
-          '  return mix(max(cA, cB), (cA + cB) * 0.58, 0.42);',
+          'float cloudLayer(vec2 p, float t, vec2 seed) {',
+          '  vec2 q = vec2(fbm3(p * 0.88 + seed), fbm3(p * 0.88 + seed + vec2(5.2, 1.3) - vec2(t * 0.06, 0.0)));',
+          '  return fbm3(p + 1.55 * q + seed * 0.35);',
           '}',
           'void main() {',
           '  if (u_density <= 0.005) { gl_FragColor = vec4(0.0); return; }',
-          '  vec2 uv = v_uv; float aspect = u_res.x / max(1.0, u_res.y); float t = u_time; float hLimit = max(0.08, u_height);',
-          '  float edgeBillow = fbm(vec2(uv.x * aspect * 1.45 - t * 0.22, t * 0.08));',
-          '  float topEdge = hLimit * (0.94 + 0.18 * edgeBillow);',
-          '  float vMask = 1.0 - smoothstep(topEdge * 0.52, topEdge, uv.y);',
+          '  vec2 uv = v_uv;',
+          '  float hLimit = max(0.08, u_height);',
+          '  if (uv.y > hLimit * 1.16) { gl_FragColor = vec4(0.0); return; }',
+          '  float aspect = u_res.x / max(1.0, u_res.y);',
+          '  float t = u_time;',
+          '  float edgeBillow = noise(vec2(uv.x * aspect * 2.2 - t * 0.30, t * 0.09)) * 0.68 + noise(vec2(uv.x * aspect * 4.5 - t * 0.44, 2.3)) * 0.32;',
+          '  float topEdge = hLimit * (0.94 + 0.17 * edgeBillow);',
+          '  float vMask = 1.0 - smoothstep(topEdge * 0.50, topEdge, uv.y);',
           '  if (vMask <= 0.002) { gl_FragColor = vec4(0.0); return; }',
-          '  float c = steadyCloud(uv, aspect, hLimit, t);',
-          '  float cLight = steadyCloud(uv + vec2(-0.025, 0.032), aspect, hLimit, t);',
-          '  float cDeep  = steadyCloud(uv + vec2(0.035, -0.042), aspect, hLimit, t);',
-          '  float baseFloor = (1.0 - smoothstep(0.0, hLimit * 0.72, uv.y)) * (0.34 + 0.42 * u_density);',
+          '  vec2 pA = vec2(uv.x * aspect * 1.18 - t * 0.28, (uv.y / hLimit) * 1.08 - t * 0.03);',
+          '  vec2 pB = vec2(uv.x * aspect * 1.05 - t * 0.20, (uv.y / hLimit) * 1.02 + t * 0.02);',
+          '  float cA = cloudLayer(pA, t, vec2(0.0, 0.0));',
+          '  float cB = cloudLayer(pB, t, vec2(11.4, 6.7));',
+          '  float c = mix(max(cA, cB), (cA + cB) * 0.58, 0.42);',
+          '  float cShade = cloudLayer(pA + vec2(-0.08, 0.11), t, vec2(0.0, 0.0));',
+          '  float baseFloor = (1.0 - smoothstep(0.0, hLimit * 0.74, uv.y)) * (0.34 + 0.42 * u_density);',
           '  float field = max(c, baseFloor);',
           '  float thresh = mix(0.56, 0.18, u_density);',
-          '  float alpha = clamp(smoothstep(thresh, thresh + 0.30, field * (0.55 + 0.90 * vMask)) * (0.62 + 0.52 * u_density), 0.0, 0.99);',
+          '  float alpha = clamp(smoothstep(thresh, thresh + 0.30, field * (0.56 + 0.88 * vMask)) * (0.64 + 0.50 * u_density), 0.0, 0.98);',
           '  alpha = max(alpha, baseFloor * vMask * 0.72);',
           '  if (alpha <= 0.005) { gl_FragColor = vec4(0.0); return; }',
-          '  float lightDiff = clamp((c - cLight) * 4.2 + 0.56, 0.0, 1.0);',
-          '  float ao = clamp(smoothstep(0.28, 0.85, cDeep) * 0.5 + 0.5, 0.36, 1.0);',
+          '  float lightDiff = clamp((c - cShade) * 3.8 + 0.56, 0.0, 1.0);',
+          '  float ao = clamp(smoothstep(0.24, 0.84, cB) * 0.5 + 0.5, 0.38, 1.0);',
           '  float shade = clamp(mix(0.30, 1.0, lightDiff) * ao, 0.28, 1.0);',
           '  vec3 baseTint = mix(vec3(0.95, 0.96, 0.98), u_color, clamp(u_colorTint, 0.0, 1.0));',
           '  vec3 col = mix(baseTint * 0.38, baseTint * 0.86, smoothstep(0.22, 0.64, shade));',
@@ -303,19 +612,31 @@
         ].join('\n');
 
         function compile(type, src) {
-          const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
-          return gl.getShaderParameter(sh, gl.COMPILE_STATUS) ? sh : null;
+          const sh = gl.createShader(type);
+          gl.shaderSource(sh, src);
+          gl.compileShader(sh);
+          if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) return null;
+          return sh;
         }
+
+        const vs = compile(gl.VERTEX_SHADER, vertSrc);
+        const fs = compile(gl.FRAGMENT_SHADER, fragSrc);
+        if (!vs || !fs) {
+          return { start: function () {}, stop: function () {}, resize: function () {} };
+        }
+
         const prog = gl.createProgram();
-        gl.attachShader(prog, compile(gl.VERTEX_SHADER, vertSrc));
-        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fragSrc));
-        gl.linkProgram(prog); gl.useProgram(prog);
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        gl.useProgram(prog);
 
         const buf = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, buf);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
         const aPos = gl.getAttribLocation(prog, 'a_pos');
-        gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+        gl.enableVertexAttribArray(aPos);
+        gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
 
         const uRes = gl.getUniformLocation(prog, 'u_res');
         const uTime = gl.getUniformLocation(prog, 'u_time');
@@ -323,21 +644,37 @@
         const uHeight = gl.getUniformLocation(prog, 'u_height');
         const uColor = gl.getUniformLocation(prog, 'u_color');
         const uColorTint = gl.getUniformLocation(prog, 'u_colorTint');
-        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
         function resize() {
-          const rect = canvasEl.getBoundingClientRect(); if (rect.width < 2 || rect.height < 2) return;
-          const dpr = Math.min(window.devicePixelRatio || 1, opts.preview ? 1.5 : 1.0);
-          const w = Math.max(2, Math.floor(rect.width * dpr)), h = Math.max(2, Math.floor(rect.height * dpr));
-          if (canvasEl.width !== w || canvasEl.height !== h) { canvasEl.width = w; canvasEl.height = h; }
+          const rect = canvasEl.getBoundingClientRect();
+          if (rect.width < 2 || rect.height < 2) return;
+          const w = Math.max(2, Math.floor(rect.width * resScale));
+          const h = Math.max(2, Math.floor(rect.height * resScale));
+          if (canvasEl.width !== w || canvasEl.height !== h) {
+            canvasEl.width = w;
+            canvasEl.height = h;
+          }
           gl.viewport(0, 0, w, h);
         }
+
         function frame(now) {
           if (!running) return;
+          rafId = requestAnimationFrame(frame);
+          if (document.visibilityState !== 'visible') return;
+          if (now - lastDraw < minFrameMs) return;
+          lastDraw = now;
+
           if (!lastTime) lastTime = now;
-          const dt = Math.min((now - lastTime) / 1000, 0.05); lastTime = now; simTime += dt * speedFactor;
-          resize(); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+          const dt = Math.min((now - lastTime) / 1000, 0.08);
+          lastTime = now;
+          simTime += dt * speedFactor;
+
           const rgb = hexToRgb(state.colorHex);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
           gl.useProgram(prog);
           gl.uniform2f(uRes, canvasEl.width, canvasEl.height);
           gl.uniform1f(uTime, simTime);
@@ -346,156 +683,393 @@
           gl.uniform3f(uColor, rgb.r / 255, rgb.g / 255, rgb.b / 255);
           gl.uniform1f(uColorTint, state.colorDensity / 100);
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-          rafId = requestAnimationFrame(frame);
         }
+
         return {
-          start: function () { if (running) return; running = true; resize(); lastTime = 0; rafId = requestAnimationFrame(frame); },
-          stop: function () { running = false; if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; } },
+          start: function () {
+            if (running) return;
+            running = true;
+            resize();
+            lastTime = 0;
+            lastDraw = 0;
+            rafId = requestAnimationFrame(frame);
+          },
+          stop: function () {
+            running = false;
+            if (rafId !== null) {
+              cancelAnimationFrame(rafId);
+              rafId = null;
+            }
+          },
           resize: resize
         };
       }
 
-      // ================= PHOTOREALISTIC RAIN & MOISTURE DROPLETS ENGINE =================
       function createDropletsEngine(canvasEl, opts) {
         const ctx = canvasEl.getContext('2d');
-        let width = 0, height = 0, rafId = null, lastTime = 0, running = false;
-        let staticDrops = [], fallingDrops = [], spawnTimer = 0.25;
-        const staticCount = opts.preview ? 75 : 210, scale = opts.preview ? 0.65 : 1.0;
-        function buildStaticDrops() {
-          staticDrops = [];
+        const staticLayer = document.createElement('canvas');
+        const sctx = staticLayer.getContext('2d');
+        let width = 0, height = 0, dpr = 1, rafId = null, lastTime = 0, lastDraw = 0, running = false;
+        let fallingDrops = [];
+        let spawnTimer = 0.25;
+        const staticCount = opts.preview ? 70 : 185;
+        const scale = opts.preview ? 0.65 : 1.0;
+        const minFrameMs = opts.preview ? 40 : 32;
+
+        function drawMicroDrop(targetCtx, x, y, r, sy, alpha) {
+          targetCtx.save();
+          targetCtx.translate(x, y);
+          targetCtx.scale(1, sy);
+
+          targetCtx.beginPath();
+          targetCtx.arc(0, r * 0.24, r * 1.02, 0, Math.PI * 2);
+          targetCtx.fillStyle = 'rgba(0,0,0,' + (0.22 * alpha).toFixed(3) + ')';
+          targetCtx.fill();
+
+          const body = targetCtx.createRadialGradient(0, r * 0.25, r * 0.08, 0, 0, r);
+          body.addColorStop(0.0, 'rgba(235,246,255,' + (0.34 * alpha).toFixed(3) + ')');
+          body.addColorStop(0.55, 'rgba(200,226,250,' + (0.10 * alpha).toFixed(3) + ')');
+          body.addColorStop(0.88, 'rgba(40,55,75,' + (0.20 * alpha).toFixed(3) + ')');
+          body.addColorStop(1.0, 'rgba(255,255,255,' + (0.36 * alpha).toFixed(3) + ')');
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0, r, 0, Math.PI * 2);
+          targetCtx.fillStyle = body;
+          targetCtx.fill();
+
+          if (r >= 1.1) {
+            targetCtx.beginPath();
+            targetCtx.arc(0, r * 0.14, r * 0.68, 0.35, Math.PI - 0.35);
+            targetCtx.strokeStyle = 'rgba(245,251,255,' + (0.58 * alpha).toFixed(3) + ')';
+            targetCtx.lineWidth = Math.max(0.45, r * 0.12);
+            targetCtx.stroke();
+          }
+
+          targetCtx.beginPath();
+          targetCtx.arc(-r * 0.30, -r * 0.30, Math.max(0.38, r * 0.20), 0, Math.PI * 2);
+          targetCtx.fillStyle = 'rgba(255,255,255,' + (0.92 * alpha).toFixed(3) + ')';
+          targetCtx.fill();
+
+          targetCtx.restore();
+        }
+
+        function bakeStaticLayer() {
+          if (width < 2 || height < 2) return;
+          staticLayer.width = Math.floor(width * dpr);
+          staticLayer.height = Math.floor(height * dpr);
+          sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          sctx.clearRect(0, 0, width, height);
+
+          const haze = sctx.createRadialGradient(width * 0.5, height * 0.48, width * 0.15, width * 0.5, height * 0.5, Math.max(width, height) * 0.72);
+          haze.addColorStop(0, 'rgba(220,238,255,0)');
+          haze.addColorStop(1, 'rgba(205,230,255,0.045)');
+          sctx.fillStyle = haze;
+          sctx.fillRect(0, 0, width, height);
+
           for (let i = 0; i < staticCount; i++) {
             const roll = Math.random();
             let r;
             if (roll < 0.72) r = (0.55 + Math.random() * 0.95) * scale;
             else if (roll < 0.93) r = (1.5 + Math.random() * 1.15) * scale;
             else r = (2.6 + Math.random() * 1.55) * scale;
-            staticDrops.push({ x: Math.random() * width, y: Math.random() * height, r: r, sy: 1.04 + Math.random() * 0.22, alpha: 0.45 + Math.random() * 0.45 });
+            drawMicroDrop(sctx, Math.random() * width, Math.random() * height, r, 1.04 + Math.random() * 0.22, 0.45 + Math.random() * 0.45);
           }
         }
+
         function resize() {
-          const rect = canvasEl.getBoundingClientRect(); if (rect.width < 2 || rect.height < 2) return;
-          const dpr = Math.min(window.devicePixelRatio || 1, 2);
-          width = rect.width; height = rect.height;
-          canvasEl.width = Math.floor(width * dpr); canvasEl.height = Math.floor(height * dpr);
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0); buildStaticDrops();
+          const rect = canvasEl.getBoundingClientRect();
+          if (rect.width < 2 || rect.height < 2) return;
+          dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+          width = rect.width;
+          height = rect.height;
+          canvasEl.width = Math.floor(width * dpr);
+          canvasEl.height = Math.floor(height * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          bakeStaticLayer();
         }
+
         function spawnFallingDrop() {
+          if (fallingDrops.length >= 4) return;
           const r = (2.1 + Math.random() * 2.1) * scale;
-          fallingDrops.push({ x: width * (0.04 + Math.random() * 0.92), y: -r * 4, r: r, vy: height * (0.58 + Math.random() * 0.36), gravity: height * 0.45, stretch: 2.3 + Math.random() * 1.4, trailLen: height * (0.14 + Math.random() * 0.16), alpha: 0.72 + Math.random() * 0.24 });
+          const x = width * (0.04 + Math.random() * 0.92);
+          fallingDrops.push({
+            x: x,
+            y: -r * 4,
+            r: r,
+            vy: height * (0.58 + Math.random() * 0.36),
+            gravity: height * 0.45,
+            stretch: 2.3 + Math.random() * 1.4,
+            trailLen: height * (0.14 + Math.random() * 0.16),
+            alpha: 0.72 + Math.random() * 0.24
+          });
         }
-        function drawMicroDrop(x, y, r, sy, alpha) {
-          ctx.save(); ctx.translate(x, y); ctx.scale(1, sy);
-          ctx.beginPath(); ctx.arc(0, r * 0.24, r * 1.02, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,' + (0.22 * alpha).toFixed(3) + ')'; ctx.fill();
-          const body = ctx.createRadialGradient(0, r * 0.25, r * 0.08, 0, 0, r);
-          body.addColorStop(0.0, 'rgba(235,246,255,' + (0.34 * alpha).toFixed(3) + ')'); body.addColorStop(0.55, 'rgba(200,226,250,' + (0.10 * alpha).toFixed(3) + ')');
-          body.addColorStop(0.88, 'rgba(40,55,75,' + (0.20 * alpha).toFixed(3) + ')'); body.addColorStop(1.0, 'rgba(255,255,255,' + (0.36 * alpha).toFixed(3) + ')');
-          ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = body; ctx.fill();
-          if (r >= 1.1) { ctx.beginPath(); ctx.arc(0, r * 0.14, r * 0.68, 0.35, Math.PI - 0.35); ctx.strokeStyle = 'rgba(245,251,255,' + (0.58 * alpha).toFixed(3) + ')'; ctx.lineWidth = Math.max(0.45, r * 0.12); ctx.stroke(); }
-          ctx.beginPath(); ctx.arc(-r * 0.30, -r * 0.30, Math.max(0.38, r * 0.20), 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,' + (0.92 * alpha).toFixed(3) + ')'; ctx.fill();
-          ctx.restore();
-        }
+
         function drawFallingDrop(d) {
           const trailTop = Math.max(0, d.y - d.trailLen);
           const streak = ctx.createLinearGradient(d.x, trailTop, d.x, d.y);
-          streak.addColorStop(0.0, 'rgba(220,240,255,0)'); streak.addColorStop(0.7, 'rgba(220,240,255,' + (0.12 * d.alpha).toFixed(3) + ')'); streak.addColorStop(1.0, 'rgba(245,252,255,' + (0.32 * d.alpha).toFixed(3) + ')');
-          ctx.save(); ctx.strokeStyle = streak; ctx.lineWidth = Math.max(0.75, d.r * 0.42); ctx.lineCap = 'round';
-          ctx.beginPath(); ctx.moveTo(d.x, trailTop); ctx.lineTo(d.x, d.y); ctx.stroke(); ctx.restore();
-          ctx.save(); ctx.translate(d.x, d.y);
-          const r = d.r, tailY = -r * d.stretch;
-          ctx.beginPath(); ctx.moveTo(0, tailY); ctx.bezierCurveTo(r * 0.35, -r * 0.9, r * 1.05, -r * 0.15, 0, r * 1.15); ctx.bezierCurveTo(-r * 1.05, -r * 0.15, -r * 0.35, -r * 0.9, 0, tailY);
-          ctx.fillStyle = 'rgba(0,0,0,' + (0.20 * d.alpha).toFixed(3) + ')'; ctx.fill();
+          streak.addColorStop(0.0, 'rgba(220,240,255,0)');
+          streak.addColorStop(0.7, 'rgba(220,240,255,' + (0.12 * d.alpha).toFixed(3) + ')');
+          streak.addColorStop(1.0, 'rgba(245,252,255,' + (0.32 * d.alpha).toFixed(3) + ')');
+          ctx.strokeStyle = streak;
+          ctx.lineWidth = Math.max(0.75, d.r * 0.42);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(d.x, trailTop);
+          ctx.lineTo(d.x, d.y);
+          ctx.stroke();
+
+          ctx.save();
+          ctx.translate(d.x, d.y);
+          const r = d.r;
+          const tailY = -r * d.stretch;
+
+          ctx.beginPath();
+          ctx.moveTo(0, tailY);
+          ctx.bezierCurveTo(r * 0.35, -r * 0.9, r * 1.05, -r * 0.15, 0, r * 1.15);
+          ctx.bezierCurveTo(-r * 1.05, -r * 0.15, -r * 0.35, -r * 0.9, 0, tailY);
+          ctx.fillStyle = 'rgba(0,0,0,' + (0.20 * d.alpha).toFixed(3) + ')';
+          ctx.fill();
+
           const grad = ctx.createLinearGradient(0, tailY, 0, r);
-          grad.addColorStop(0.0, 'rgba(225,244,255,' + (0.10 * d.alpha).toFixed(3) + ')'); grad.addColorStop(0.65, 'rgba(215,238,255,' + (0.34 * d.alpha).toFixed(3) + ')'); grad.addColorStop(1.0, 'rgba(255,255,255,' + (0.72 * d.alpha).toFixed(3) + ')');
-          ctx.beginPath(); ctx.moveTo(0, tailY); ctx.bezierCurveTo(r * 0.30, -r * 0.85, r * 0.96, -r * 0.18, 0, r); ctx.bezierCurveTo(-r * 0.96, -r * 0.18, -r * 0.30, -r * 0.85, 0, tailY);
-          ctx.fillStyle = grad; ctx.fill();
-          ctx.beginPath(); ctx.arc(-r * 0.24, r * 0.18, Math.max(0.55, r * 0.26), 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,' + (0.92 * d.alpha).toFixed(3) + ')'; ctx.fill();
+          grad.addColorStop(0.0, 'rgba(225,244,255,' + (0.10 * d.alpha).toFixed(3) + ')');
+          grad.addColorStop(0.65, 'rgba(215,238,255,' + (0.34 * d.alpha).toFixed(3) + ')');
+          grad.addColorStop(1.0, 'rgba(255,255,255,' + (0.72 * d.alpha).toFixed(3) + ')');
+          ctx.beginPath();
+          ctx.moveTo(0, tailY);
+          ctx.bezierCurveTo(r * 0.30, -r * 0.85, r * 0.96, -r * 0.18, 0, r);
+          ctx.bezierCurveTo(-r * 0.96, -r * 0.18, -r * 0.30, -r * 0.85, 0, tailY);
+          ctx.fillStyle = grad;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(-r * 0.24, r * 0.18, Math.max(0.55, r * 0.26), 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255,255,255,' + (0.92 * d.alpha).toFixed(3) + ')';
+          ctx.fill();
+
           ctx.restore();
         }
+
         function frame(now) {
           if (!running) return;
+          rafId = requestAnimationFrame(frame);
+          if (document.visibilityState !== 'visible') return;
+          if (now - lastDraw < minFrameMs) return;
+          lastDraw = now;
+
           if (!lastTime) lastTime = now;
-          const dt = Math.min((now - lastTime) / 1000, 0.05); lastTime = now;
+          const dt = Math.min((now - lastTime) / 1000, 0.08);
+          lastTime = now;
+
           if (width < 2 || height < 2) resize();
           ctx.clearRect(0, 0, width, height);
+
           if (state.dropletsEnabled) {
-            const haze = ctx.createRadialGradient(width * 0.5, height * 0.48, width * 0.15, width * 0.5, height * 0.5, Math.max(width, height) * 0.72);
-            haze.addColorStop(0, 'rgba(220,238,255,0)'); haze.addColorStop(1, 'rgba(205,230,255,0.045)');
-            ctx.fillStyle = haze; ctx.fillRect(0, 0, width, height);
-            for (let i = 0; i < staticDrops.length; i++) { const d = staticDrops[i]; drawMicroDrop(d.x, d.y, d.r, d.sy, d.alpha); }
+            ctx.drawImage(staticLayer, 0, 0, width, height);
+
             spawnTimer -= dt;
-            if (spawnTimer <= 0) { spawnFallingDrop(); if (Math.random() < 0.45) spawnFallingDrop(); spawnTimer = 1.0 + Math.random() * 1.1; }
+            if (spawnTimer <= 0) {
+              spawnFallingDrop();
+              if (Math.random() < 0.40) spawnFallingDrop();
+              spawnTimer = 1.1 + Math.random() * 1.1;
+            }
+
             for (let i = fallingDrops.length - 1; i >= 0; i--) {
-              const f = fallingDrops[i]; f.vy += f.gravity * dt; f.y += f.vy * dt; drawFallingDrop(f);
-              if (f.y - f.trailLen > height + 20) fallingDrops.splice(i, 1);
+              const f = fallingDrops[i];
+              f.vy += f.gravity * dt;
+              f.y += f.vy * dt;
+              drawFallingDrop(f);
+              if (f.y - f.trailLen > height + 20) {
+                fallingDrops.splice(i, 1);
+              }
             }
           }
-          rafId = requestAnimationFrame(frame);
         }
+
         return {
-          start: function () { if (running) return; running = true; resize(); fallingDrops = []; spawnTimer = 0.2; lastTime = 0; rafId = requestAnimationFrame(frame); },
-          stop: function () { running = false; if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; } },
+          start: function () {
+            if (running) return;
+            running = true;
+            resize();
+            fallingDrops = [];
+            spawnTimer = 0.2;
+            lastTime = 0;
+            lastDraw = 0;
+            rafId = requestAnimationFrame(frame);
+          },
+          stop: function () {
+            running = false;
+            if (rafId !== null) {
+              cancelAnimationFrame(rafId);
+              rafId = null;
+            }
+          },
           resize: resize
         };
       }
 
-      const previewSmokeEngine = createSmokeEngine(prevSmokeCanvas, { speedFactor: 1.25, preview: true });
-      const previewDropsEngine = createDropletsEngine(prevDropsCanvas, { staticCount: 75, preview: true });
-      const cameraSmokeEngine = createSmokeEngine(camSmokeCanvas, { speedFactor: 1.0, preview: false });
-      const cameraDropsEngine = createDropletsEngine(camDropsCanvas, { staticCount: 210, preview: false });
+      const previewSmokeEngine = createSmokeEngine(prevSmokeCanvas, { preview: true, speedFactor: 1.25 });
+      const previewDropsEngine = createDropletsEngine(prevDropsCanvas, { preview: true });
+      const cameraSmokeEngine = createSmokeEngine(camSmokeCanvas, { preview: false, speedFactor: 1.0 });
+      const cameraDropsEngine = createDropletsEngine(camDropsCanvas, { preview: false });
 
       function syncUI() {
         camRearBtn.classList.toggle('active', state.facingMode === 'environment');
         camFrontBtn.classList.toggle('active', state.facingMode === 'user');
-        smokeDensityInput.value = state.smokeDensity; smokeDensityVal.textContent = state.smokeDensity;
-        smokeHeightInput.value = state.smokeHeight; smokeHeightVal.textContent = state.smokeHeight + '%';
+        smokeDensityInput.value = state.smokeDensity;
+        smokeDensityVal.textContent = state.smokeDensity;
+        smokeHeightInput.value = state.smokeHeight;
+        smokeHeightVal.textContent = state.smokeHeight + '%';
         dropsToggle.checked = state.dropletsEnabled;
-        colorDensityInput.value = state.colorDensity; colorDensityVal.textContent = state.colorDensity;
+        colorDensityInput.value = state.colorDensity;
+        colorDensityVal.textContent = state.colorDensity;
         customColorInput.value = state.colorHex;
-        swatchBtns.forEach(function (b) { b.classList.toggle('active', b.dataset.color.toLowerCase() === state.colorHex.toLowerCase()); });
-        buildSprites();
+        swatchBtns.forEach(function (b) {
+          b.classList.toggle('active', b.dataset.color.toLowerCase() === state.colorHex.toLowerCase());
+        });
       }
 
       let activeStream = null;
-      function stopCamera() { if (activeStream) { activeStream.getTracks().forEach(function (t) { t.stop(); }); activeStream = null; } video.srcObject = null; }
+
+      function stopCamera() {
+        if (activeStream) {
+          activeStream.getTracks().forEach(function (t) { t.stop(); });
+          activeStream = null;
+        }
+        video.srcObject = null;
+      }
+
       async function startCamera() {
-        stopCamera(); video.classList.toggle('mirrored', state.facingMode === 'user');
+        stopCamera();
+        video.classList.toggle('mirrored', state.facingMode === 'user');
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+        const liteConstraints = {
+          video: {
+            facingMode: { exact: state.facingMode },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            frameRate: { ideal: 30, max: 30 }
+          },
+          audio: false
+        };
         try {
-          activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: state.facingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-          video.srcObject = activeStream; await video.play().catch(function () {});
+          activeStream = await navigator.mediaDevices.getUserMedia(liteConstraints);
+          video.srcObject = activeStream;
+          await video.play().catch(function () {});
         } catch (_) {
           try {
-            activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: state.facingMode } }, audio: false });
-            video.srcObject = activeStream; await video.play().catch(function () {});
+            activeStream = await navigator.mediaDevices.getUserMedia({
+              video: {
+                facingMode: { ideal: state.facingMode },
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
+                frameRate: { ideal: 30, max: 30 }
+              },
+              audio: false
+            });
+            video.srcObject = activeStream;
+            await video.play().catch(function () {});
           } catch (__) {}
         }
       }
 
-      function openCameraView() { saveState(); buildSprites(); previewSmokeEngine.stop(); previewDropsEngine.stop(); dashboardView.classList.add('hidden'); cameraView.classList.add('active'); cameraSmokeEngine.start(); cameraDropsEngine.start(); startCamera(); }
-      function openDashboardView() { stopCamera(); cameraSmokeEngine.stop(); cameraDropsEngine.stop(); cameraView.classList.remove('active'); dashboardView.classList.remove('hidden'); previewSmokeEngine.start(); previewDropsEngine.start(); }
+      function openCameraView() {
+        saveState();
+        previewSmokeEngine.stop();
+        previewDropsEngine.stop();
+        dashboardView.classList.add('hidden');
+        cameraView.classList.add('active');
+        cameraSmokeEngine.start();
+        cameraDropsEngine.start();
+        startCamera();
+      }
+
+      function openDashboardView() {
+        stopCamera();
+        cameraSmokeEngine.stop();
+        cameraDropsEngine.stop();
+        cameraView.classList.remove('active');
+        dashboardView.classList.remove('hidden');
+        previewSmokeEngine.start();
+        previewDropsEngine.start();
+      }
 
       camRearBtn.addEventListener('click', function () { state.facingMode = 'environment'; syncUI(); saveState(); });
       camFrontBtn.addEventListener('click', function () { state.facingMode = 'user'; syncUI(); saveState(); });
-      smokeDensityInput.addEventListener('input', function () { state.smokeDensity = parseInt(this.value, 10) || 0; smokeDensityVal.textContent = state.smokeDensity; updateMistGradients(); saveState(); });
-      smokeHeightInput.addEventListener('input', function () { state.smokeHeight = Math.max(10, Math.min(100, parseInt(this.value, 10) || 50)); smokeHeightVal.textContent = state.smokeHeight + '%'; updateMistGradients(); saveState(); });
-      dropsToggle.addEventListener('change', function () { state.dropletsEnabled = !!this.checked; saveState(); });
-      colorDensityInput.addEventListener('input', function () { state.colorDensity = parseInt(this.value, 10) || 0; colorDensityVal.textContent = state.colorDensity; buildSprites(); saveState(); });
-      swatchBtns.forEach(function (b) { b.addEventListener('click', function () { state.colorHex = b.dataset.color; syncUI(); saveState(); }); });
-      customColorInput.addEventListener('input', function () { state.colorHex = this.value; swatchBtns.forEach(function (b) { b.classList.remove('active'); }); buildSprites(); saveState(); });
+
+      smokeDensityInput.addEventListener('input', function () {
+        state.smokeDensity = parseInt(this.value, 10) || 0;
+        smokeDensityVal.textContent = state.smokeDensity;
+        saveState();
+      });
+
+      smokeHeightInput.addEventListener('input', function () {
+        state.smokeHeight = Math.max(10, Math.min(100, parseInt(this.value, 10) || 50));
+        smokeHeightVal.textContent = state.smokeHeight + '%';
+        saveState();
+      });
+
+      dropsToggle.addEventListener('change', function () {
+        state.dropletsEnabled = !!this.checked;
+        saveState();
+      });
+
+      colorDensityInput.addEventListener('input', function () {
+        state.colorDensity = parseInt(this.value, 10) || 0;
+        colorDensityVal.textContent = state.colorDensity;
+        saveState();
+      });
+
+      swatchBtns.forEach(function (b) {
+        b.addEventListener('click', function () {
+          state.colorHex = b.dataset.color;
+          syncUI();
+          saveState();
+        });
+      });
+
+      customColorInput.addEventListener('input', function () {
+        state.colorHex = this.value;
+        swatchBtns.forEach(function (b) { b.classList.remove('active'); });
+        saveState();
+      });
+
       okBtn.addEventListener('click', openCameraView);
 
       let lastTap = 0;
-      cameraView.addEventListener('touchend', function () { const n = Date.now(); if (n - lastTap < 320 && n - lastTap > 40) { openDashboardView(); lastTap = 0; } else lastTap = n; }, { passive: true });
+      cameraView.addEventListener('touchend', function () {
+        const n = Date.now();
+        if (n - lastTap < 320 && n - lastTap > 40) {
+          openDashboardView();
+          lastTap = 0;
+        } else {
+          lastTap = n;
+        }
+      }, { passive: true });
+
       cameraView.addEventListener('dblclick', openDashboardView);
-      window.addEventListener('resize', function () { previewSmokeEngine.resize(); previewDropsEngine.resize(); cameraSmokeEngine.resize(); cameraDropsEngine.resize(); });
-      document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible' && cameraView.classList.contains('active')) {
-          if (activeStream && activeStream.getVideoTracks().some(function (t) { return t.readyState === 'live'; })) video.play().catch(function () {});
-          else startCamera();
+
+      window.addEventListener('resize', function () {
+        if (cameraView.classList.contains('active')) {
+          cameraSmokeEngine.resize();
+          cameraDropsEngine.resize();
+        } else {
+          previewSmokeEngine.resize();
+          previewDropsEngine.resize();
         }
       });
 
-      syncUI(); previewSmokeEngine.start(); previewDropsEngine.start();
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && cameraView.classList.contains('active')) {
+          if (activeStream && activeStream.getVideoTracks().some(function (t) { return t.readyState === 'live'; })) {
+            video.play().catch(function () {});
+          } else {
+            startCamera();
+          }
+        }
+      });
+
+      syncUI();
+      previewSmokeEngine.start();
+      previewDropsEngine.start();
     })();
   </script>
 </body>
